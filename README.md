@@ -154,7 +154,7 @@ splitsense/
 | Phase | Scope | Status |
 |-------|--------|--------|
 | 1 | CLI agent, SQLite, staged verification | Complete |
-| 2 | Discord bot | Planned |
+| 2 | Discord bot | Planned — see [docs/DISCORD_BOT_SPEC.md](docs/DISCORD_BOT_SPEC.md) |
 
 ---
 

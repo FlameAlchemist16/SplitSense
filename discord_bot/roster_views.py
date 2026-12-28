@@ -36,21 +36,20 @@ class RosterConfirmView(discord.ui.View):
         db = self.bot.db_session()
         row = db.get(BillSessions, self.session_id)
         if not row or row.status != "active":
-            await interaction.response.send_message("Session not active.", ephemeral=True)
+            await interaction.response.send_message("Session not active.")
             db.close()
             return None
         state = store.load_state(row)
         if roster_expired(state):
             store.cancel(db, row)
             await interaction.response.send_message(
-                "Session expired. Run `/split start` again.", ephemeral=True
+                "Session expired. Run `/split start` again."
             )
             db.close()
             return None
         if not can_act_on_session(db, row, interaction.user.id):
             await interaction.response.send_message(
                 "Only selected participants (or the session starter) can use this.",
-                ephemeral=True,
             )
             db.close()
             return None
@@ -63,7 +62,7 @@ class RosterConfirmView(discord.ui.View):
             return
         db, row, state = checked
         if not state.member_ids or state.paid_by_id not in state.member_ids:
-            await interaction.response.send_message("Invalid roster.", ephemeral=True)
+            await interaction.response.send_message("Invalid roster.")
             db.close()
             return
         await interaction.response.defer()
@@ -87,7 +86,7 @@ class RosterConfirmView(discord.ui.View):
         finally:
             db.close()
         if pid is None:
-            await interaction.response.send_message("Run `/link` first.", ephemeral=True)
+            await interaction.response.send_message("Run `/link` first.")
             return
 
         async def on_submit(inter, name, diet, drinks):
@@ -95,7 +94,7 @@ class RosterConfirmView(discord.ui.View):
 
             diet = diet.strip().lower()
             if diet not in ("veg", "non_veg"):
-                await inter.response.send_message("Diet must be veg or non_veg.", ephemeral=True)
+                await inter.response.send_message("Diet must be veg or non_veg.")
                 return
             drink_flag = drinks.strip().lower() in ("yes", "y", "true", "1")
             db = self.bot.db_session()
@@ -107,7 +106,7 @@ class RosterConfirmView(discord.ui.View):
                     diet_pref=diet,
                     drinks_alcohol=drink_flag,
                 )
-                await inter.response.send_message("Profile updated. Press **Refresh roster**.", ephemeral=True)
+                await inter.response.send_message("Profile updated. Press **Refresh roster**.")
             finally:
                 db.close()
 
@@ -128,17 +127,17 @@ class RosterConfirmView(discord.ui.View):
         db = self.bot.db_session()
         row = db.get(BillSessions, self.session_id)
         if not row or row.status != "active":
-            await interaction.response.send_message("Session ended.", ephemeral=True)
+            await interaction.response.send_message("Session ended.")
             db.close()
             return
         if str(interaction.user.id) != row.initiator_discord_id:
-            await interaction.response.send_message("Only the session starter can do this.", ephemeral=True)
+            await interaction.response.send_message("Only the session starter can do this.")
             db.close()
             return
         state = store.load_state(row)
         if roster_expired(state):
             store.cancel(db, row)
-            await interaction.response.send_message("Session expired.", ephemeral=True)
+            await interaction.response.send_message("Session expired.")
             db.close()
             return
         state.member_ids = []
@@ -147,7 +146,6 @@ class RosterConfirmView(discord.ui.View):
         db.close()
         await interaction.response.send_message(
             "Send a new message with `@mentions` for everyone on the bill.",
-            ephemeral=True,
         )
 
     @discord.ui.button(label="Cancel", style=discord.ButtonStyle.danger)
@@ -159,8 +157,8 @@ class RosterConfirmView(discord.ui.View):
             or can_act_on_session(db, row, interaction.user.id)
         ):
             store.cancel(db, row)
-            await interaction.response.send_message("Split cancelled.", ephemeral=True)
+            await interaction.response.send_message("Split cancelled.")
         else:
-            await interaction.response.send_message("Not allowed.", ephemeral=True)
+            await interaction.response.send_message("Not allowed.")
         db.close()
         self.stop()

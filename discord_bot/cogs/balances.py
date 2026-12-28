@@ -16,7 +16,7 @@ class BalancesCog(commands.Cog):
         try:
             nets = compute_nets(db)
             lines = [f"**{r['name']}**: {r['net']:.2f}" for r in nets]
-            await interaction.response.send_message("\n".join(lines) or "No data.", ephemeral=True)
+            await interaction.response.send_message("\n".join(lines) or "No data.")
         finally:
             db.close()
 
@@ -26,10 +26,10 @@ class BalancesCog(commands.Cog):
         try:
             payments = simplify_debts(compute_nets(db))
             if not payments:
-                await interaction.response.send_message("All settled.", ephemeral=True)
+                await interaction.response.send_message("All settled.")
                 return
             lines = [f"{p['from_name']} → {p['to_name']}: {p['amount']:.2f}" for p in payments]
-            await interaction.response.send_message("\n".join(lines), ephemeral=True)
+            await interaction.response.send_message("\n".join(lines))
         finally:
             db.close()
 
@@ -46,12 +46,11 @@ class BalancesCog(commands.Cog):
             from_id = get_people_id_for_discord(db, str(payer.id))
             to_id = get_people_id_for_discord(db, str(payee.id))
             if from_id is None or to_id is None:
-                await interaction.response.send_message("Both users must be linked.", ephemeral=True)
+                await interaction.response.send_message("Both users must be linked.")
                 return
             row = insert_settlement(db, from_id, to_id, float(amount))
             await interaction.response.send_message(
                 f"Recorded settlement #{row.id}: {payer.display_name} → {payee.display_name} {amount:.2f}",
-                ephemeral=True,
             )
         finally:
             db.close()

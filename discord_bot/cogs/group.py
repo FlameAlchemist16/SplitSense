@@ -17,7 +17,7 @@ class GroupCog(commands.Cog):
         db = self.bot.db_session()
         try:
             get_or_create_group(db, name.strip(), [], guild_id=str(interaction.guild_id))
-            await interaction.response.send_message(f"Group **{name}** created.", ephemeral=True)
+            await interaction.response.send_message(f"Group **{name}** created.")
         finally:
             db.close()
 
@@ -27,10 +27,10 @@ class GroupCog(commands.Cog):
         try:
             pid = get_people_id_for_discord(db, str(member.id))
             if pid is None:
-                await interaction.response.send_message(f"{member.display_name} must `/link` first.", ephemeral=True)
+                await interaction.response.send_message(f"{member.display_name} must `/link` first.")
                 return
             get_or_create_group(db, name.strip(), [pid], guild_id=str(interaction.guild_id))
-            await interaction.response.send_message(f"Added {member.display_name} to **{name}**.", ephemeral=True)
+            await interaction.response.send_message(f"Added {member.display_name} to **{name}**.")
         finally:
             db.close()
 
@@ -40,10 +40,10 @@ class GroupCog(commands.Cog):
         try:
             groups = list_groups(db, guild_id=str(interaction.guild_id))
             if not groups:
-                await interaction.response.send_message("No groups.", ephemeral=True)
+                await interaction.response.send_message("No groups.")
                 return
             lines = [f"**{g['name']}**: {', '.join(g['member_names']) or '(empty)'}" for g in groups]
-            await interaction.response.send_message("\n".join(lines), ephemeral=True)
+            await interaction.response.send_message("\n".join(lines))
         finally:
             db.close()
 

@@ -16,6 +16,7 @@ from db.models import (
     Settlements,
     Splits,
 )
+from db.schema_upgrade import upgrade_schema
 
 load_dotenv()
 
@@ -31,6 +32,7 @@ def init_db(db_url: str | None = None):
         engine_kwargs["connect_args"] = {"check_same_thread": False}
 
     engine = create_engine(db_url, **engine_kwargs)
+    upgrade_schema(engine)
     Base.metadata.create_all(engine)
     return sessionmaker(bind=engine)
 

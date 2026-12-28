@@ -15,7 +15,7 @@ class ProfileCog(commands.Cog):
         async def on_submit(inter: discord.Interaction, name: str, diet: str, drinks: str):
             diet = diet.strip().lower()
             if diet not in ("veg", "non_veg"):
-                await inter.response.send_message("Diet must be `veg` or `non_veg`.", ephemeral=True)
+                await inter.response.send_message("Diet must be `veg` or `non_veg`.")
                 return
             drink_flag = drinks.strip().lower() in ("yes", "y", "true", "1")
             db = self.bot.db_session()
@@ -29,7 +29,6 @@ class ProfileCog(commands.Cog):
                 )
                 await inter.response.send_message(
                     f"Linked as **{person.name}** (id {person.id}, {person.diet_pref}).",
-                    ephemeral=True,
                 )
             finally:
                 db.close()

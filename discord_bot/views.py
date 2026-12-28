@@ -23,7 +23,7 @@ class ConflictView(discord.ui.View):
         if str(interaction.user.id) != row.initiator_discord_id and not can_act_on_session(
             db, row, interaction.user.id
         ):
-            await interaction.response.send_message("Only session participants can do this.", ephemeral=True)
+            await interaction.response.send_message("Only session participants can do this.")
             return False
         return True
 
@@ -33,12 +33,12 @@ class ConflictView(discord.ui.View):
         try:
             row = db.get(BillSessions, self.old_session_id)
             if not row or row.status != "active":
-                await interaction.response.send_message("Session already ended.", ephemeral=True)
+                await interaction.response.send_message("Session already ended.")
                 return
             if not await self._authorized(interaction, db, row):
                 return
             store.cancel(db, row)
-            await interaction.response.defer(ephemeral=True)
+            await interaction.response.defer()
             from discord_bot.split_flow import begin_split
 
             await begin_split(self.bot, interaction, self.pending)
@@ -47,7 +47,7 @@ class ConflictView(discord.ui.View):
 
     @discord.ui.button(label="No, continue existing", style=discord.ButtonStyle.secondary)
     async def no_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_message("Keeping the current split. Run `/split start` again later.", ephemeral=True)
+        await interaction.response.send_message("Keeping the current split. Run `/split start` again later.")
         self.stop()
 
 
@@ -65,11 +65,11 @@ class StageApprovalView(discord.ui.View):
         db = self.bot.db_session()
         row = self._db_row(db)
         if not row or row.status != "active":
-            await interaction.response.send_message("Session not active.", ephemeral=True)
+            await interaction.response.send_message("Session not active.")
             db.close()
             return None
         if not can_act_on_session(db, row, interaction.user.id):
-            await interaction.response.send_message("Only linked participants can approve.", ephemeral=True)
+            await interaction.response.send_message("Only linked participants can approve.")
             db.close()
             return None
         state = store.load_state(row)
@@ -168,7 +168,7 @@ class StageApprovalView(discord.ui.View):
 
             await interaction.response.send_modal(SplitNotesModal(state.notes, on_notes))
             return
-        await interaction.response.send_message("Nothing to revise here.", ephemeral=True)
+        await interaction.response.send_message("Nothing to revise here.")
         db.close()
 
     @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
@@ -178,6 +178,6 @@ class StageApprovalView(discord.ui.View):
             return
         db, row, _ = checked
         store.cancel(db, row)
-        await interaction.response.send_message("Split cancelled.", ephemeral=True)
+        await interaction.response.send_message("Split cancelled.")
         db.close()
         self.stop()

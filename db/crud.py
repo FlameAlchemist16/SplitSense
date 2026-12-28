@@ -1,11 +1,21 @@
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from db.models import Base, Bills, GroupMembers, Groups, People, Settlements, Splits
+from db.models import (
+    Base,
+    BillSessions,
+    Bills,
+    DiscordLinks,
+    GroupMembers,
+    Groups,
+    People,
+    Settlements,
+    Splits,
+)
 
 load_dotenv()
 
@@ -118,8 +128,54 @@ def people_to_split_dicts(people: list[People]) -> list[dict]:
     ]
 
 
-def list_groups(session: Session) -> list[dict]:
-    groups = session.query(Groups).order_by(Groups.name).all()
+def get_people_id_for_discord(session: Session, discord_user_id: str) -> int | None:
+    row = (
+        session.query(DiscordLinks)
+        .filter(DiscordLinks.discord_user_id == str(discord_user_id))
+        .first()
+    )
+    return row.people_id if row else None
+
+
+def upsert_discord_link(
+    session: Session,
+    discord_user_id: str,
+    *,
+    name: str,
+    diet_pref: str,
+    drinks_alcohol: bool,
+) -> People:
+    link = (
+        session.query(DiscordLinks)
+        .filter(DiscordLinks.discord_user_id == str(discord_user_id))
+        .first()
+    )
+    if link:
+        person = session.query(People).filter(People.id == link.people_id).first()
+        person.name = name
+        person.diet_pref = diet_pref
+        person.drinks_alcohol = drinks_alcohol
+    else:
+        person = People(name=name, diet_pref=diet_pref, drinks_alcohol=drinks_alcohol)
+        session.add(person)
+        session.flush()
+        session.add(
+            DiscordLinks(
+                discord_user_id=str(discord_user_id),
+                people_id=person.id,
+                linked_at=datetime.now(timezone.utc),
+            )
+        )
+    session.commit()
+    session.refresh(person)
+    return person
+
+
+def list_groups(session: Session, guild_id: str | None = None) -> list[dict]:
+    query = session.query(Groups).order_by(Groups.name)
+    if guild_id is not None:
+        query = query.filter(Groups.guild_id == str(guild_id))
+    groups = query.all()
     result = []
     for group in groups:
         members = (
@@ -133,6 +189,7 @@ def list_groups(session: Session) -> list[dict]:
             {
                 "id": group.id,
                 "name": group.name,
+                "guild_id": group.guild_id,
                 "member_ids": [m.id for m in members],
                 "member_names": [m.name for m in members],
             }
@@ -140,18 +197,34 @@ def list_groups(session: Session) -> list[dict]:
     return result
 
 
-def get_group_member_ids(session: Session, group_name: str) -> list[int]:
-    group = session.query(Groups).filter(Groups.name.ilike(group_name)).first()
+def get_group_member_ids(
+    session: Session, group_name: str, guild_id: str | None = None
+) -> list[int]:
+    query = session.query(Groups).filter(Groups.name.ilike(group_name))
+    if guild_id is not None:
+        query = query.filter(Groups.guild_id == str(guild_id))
+    group = query.first()
     if not group:
         raise ValueError(f"Group not found: {group_name}")
     rows = session.query(GroupMembers.person_id).filter(GroupMembers.group_id == group.id).all()
     return [row[0] for row in rows]
 
 
-def get_or_create_group(session: Session, name: str, member_ids: list[int]) -> Groups:
-    group = session.query(Groups).filter(Groups.name == name).first()
+def get_or_create_group(
+    session: Session, name: str, member_ids: list[int], guild_id: str | None = None
+) -> Groups:
+    query = session.query(Groups).filter(Groups.name == name)
+    if guild_id is not None:
+        query = query.filter(Groups.guild_id == str(guild_id))
+    else:
+        query = query.filter(Groups.guild_id.is_(None))
+    group = query.first()
     if not group:
-        group = Groups(name=name, created_at=datetime.now(timezone.utc))
+        group = Groups(
+            name=name,
+            guild_id=str(guild_id) if guild_id is not None else None,
+            created_at=datetime.now(timezone.utc),
+        )
         session.add(group)
         session.flush()
     existing = {
@@ -177,9 +250,15 @@ def insert_bill(
     group_id: int | None = None,
     notes: str | None = None,
     date: datetime | None = None,
+    guild_id: str | None = None,
+    channel_id: str | None = None,
+    discord_message_id: str | None = None,
 ) -> Bills:
     bill = Bills(
         group_id=group_id,
+        guild_id=guild_id,
+        channel_id=channel_id,
+        discord_message_id=discord_message_id,
         image_url=image_url,
         total=total,
         currency=currency,
@@ -292,3 +371,73 @@ def compute_nets_with_pending_bill(
             2,
         )
     return list(nets.values())
+
+
+def expire_stale_sessions(session: Session, ttl_hours: float) -> int:
+    if ttl_hours <= 0:
+        return 0
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=ttl_hours)
+    rows = (
+        session.query(BillSessions)
+        .filter(BillSessions.status == "active", BillSessions.updated_at < cutoff)
+        .all()
+    )
+    for row in rows:
+        row.status = "expired"
+    session.commit()
+    return len(rows)
+
+
+def get_active_session(session: Session, guild_id: str, channel_id: str) -> BillSessions | None:
+    return (
+        session.query(BillSessions)
+        .filter(
+            BillSessions.guild_id == str(guild_id),
+            BillSessions.channel_id == str(channel_id),
+            BillSessions.status == "active",
+        )
+        .first()
+    )
+
+
+def create_bill_session(
+    session: Session,
+    *,
+    guild_id: str,
+    channel_id: str,
+    initiator_discord_id: str,
+    state_json: str,
+    stage: str = "parse",
+) -> BillSessions:
+    existing = get_active_session(session, guild_id, channel_id)
+    if existing:
+        raise ValueError("active session already exists for this channel")
+    row = BillSessions(
+        guild_id=str(guild_id),
+        channel_id=str(channel_id),
+        initiator_discord_id=str(initiator_discord_id),
+        status="active",
+        stage=stage,
+        state_json=state_json,
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
+    )
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def update_bill_session(session: Session, row: BillSessions, **kwargs) -> BillSessions:
+    for key, value in kwargs.items():
+        setattr(row, key, value)
+    row.updated_at = datetime.now(timezone.utc)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def cancel_bill_session(session: Session, row: BillSessions) -> None:
+    row.status = "cancelled"
+    row.updated_at = datetime.now(timezone.utc)
+    session.commit()

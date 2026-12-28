@@ -38,9 +38,11 @@ class People(Base):
 
 class Groups(Base):
     __tablename__ = "groups"
+    __table_args__ = (UniqueConstraint("guild_id", "name", name="uq_group_guild_name"),)
 
     id = Column(Integer, primary_key=True, nullable=False, autoincrement=True)
-    name = Column(String, nullable=False, unique=True)
+    guild_id = Column(String, nullable=True)
+    name = Column(String, nullable=False)
     created_at = Column(DateTime, nullable=False, default=utc_now)
 
     members = relationship("GroupMembers", back_populates="group")
@@ -59,11 +61,56 @@ class GroupMembers(Base):
     person = relationship("People")
 
 
+class DiscordLinks(Base):
+    __tablename__ = "discord_links"
+
+    id = Column(Integer, primary_key=True, nullable=False, autoincrement=True)
+    discord_user_id = Column(String, nullable=False, unique=True)
+    people_id = Column(Integer, ForeignKey("people.id"), nullable=False)
+    linked_at = Column(DateTime, nullable=False, default=utc_now)
+
+    person = relationship("People")
+
+
+class BillSessions(Base):
+    __tablename__ = "bill_sessions"
+
+    id = Column(Integer, primary_key=True, nullable=False, autoincrement=True)
+    guild_id = Column(String, nullable=False)
+    channel_id = Column(String, nullable=False)
+    initiator_discord_id = Column(String, nullable=False)
+    status = Column(
+        Enum("active", "done", "cancelled", "expired", name="bill_session_status"),
+        nullable=False,
+        default="active",
+    )
+    stage = Column(
+        Enum(
+            "intake",
+            "roster",
+            "parse",
+            "split",
+            "debt",
+            "commit",
+            "done",
+            name="bill_session_stage",
+        ),
+        nullable=False,
+        default="intake",
+    )
+    state_json = Column(Text, nullable=False, default="{}")
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+    updated_at = Column(DateTime, nullable=False, default=utc_now, onupdate=utc_now)
+
+
 class Bills(Base):
     __tablename__ = "bills"
 
     id = Column(Integer, primary_key=True, nullable=False, autoincrement=True)
     group_id = Column(Integer, ForeignKey("groups.id"), nullable=True)
+    guild_id = Column(String, nullable=True)
+    channel_id = Column(String, nullable=True)
+    discord_message_id = Column(String, nullable=True)
     image_url = Column(String, nullable=False)
     total = Column(Float, nullable=False)
     currency = Column(String, default="INR", nullable=False)

@@ -3,3 +3,5 @@ python-dotenv
 sqlalchemy
 paddleocr
 pytest
+discord.py>=2.3.0
+aiohttp

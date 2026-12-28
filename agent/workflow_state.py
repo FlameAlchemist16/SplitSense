@@ -1,9 +1,11 @@
-from dataclasses import dataclass, field
+import json
+from dataclasses import asdict, dataclass, field
 from enum import Enum
 
 
 class Stage(str, Enum):
     INTAKE = "intake"
+    ROSTER = "roster"
     PARSE = "parse"
     SPLIT = "split"
     DEBT = "debt"
@@ -25,6 +27,19 @@ class WorkflowState:
     nets_preview: list[dict] | None = None
     debt_preview: list[dict] | None = None
     committed_bill_id: int | None = None
+    roster_deadline_iso: str | None = None
+    roster_submitted: bool = False
+
+    def to_json(self) -> str:
+        data = asdict(self)
+        data["stage"] = self.stage.value
+        return json.dumps(data)
+
+    @classmethod
+    def from_json(cls, raw: str) -> "WorkflowState":
+        data = json.loads(raw or "{}")
+        data["stage"] = Stage(data.get("stage", "intake"))
+        return cls(**{k: v for k, v in data.items() if k in cls.__dataclass_fields__})
 
     def intake_missing(self) -> list[str]:
         missing = []

@@ -29,16 +29,16 @@ class SplitCog(commands.Cog):
         notes: str | None = None,
     ):
         if not bill.content_type or not bill.content_type.startswith("image/"):
-            await interaction.response.send_message("Upload an image file.", ephemeral=True)
+            await interaction.response.send_message("Upload an image file.")
             return
         db = self.bot.db_session()
         try:
             if user_people_id(db, interaction.user.id) is None:
-                await interaction.response.send_message("Run `/link` before starting a split.", ephemeral=True)
+                await interaction.response.send_message("Run `/link` before starting a split.")
                 return
             paid_ids, err = require_linked(db, paid_by)
             if err:
-                await interaction.response.send_message(err, ephemeral=True)
+                await interaction.response.send_message(err)
                 return
         finally:
             db.close()
@@ -61,15 +61,15 @@ class SplitCog(commands.Cog):
         try:
             row = store.active(db, interaction.guild_id, interaction.channel_id)
             if not row:
-                await interaction.response.send_message("No active split here.", ephemeral=True)
+                await interaction.response.send_message("No active split here.")
                 return
             if str(interaction.user.id) != row.initiator_discord_id and not can_act_on_session(
                 db, row, interaction.user.id
             ):
-                await interaction.response.send_message("Only participants can cancel.", ephemeral=True)
+                await interaction.response.send_message("Only participants can cancel.")
                 return
             store.cancel(db, row)
-            await interaction.response.send_message("Split cancelled.", ephemeral=True)
+            await interaction.response.send_message("Split cancelled.")
         finally:
             db.close()
 

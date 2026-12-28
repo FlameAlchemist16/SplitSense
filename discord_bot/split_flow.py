@@ -20,7 +20,6 @@ async def handle_split_start(
             await interaction.response.send_message(
                 "A split is already in progress in this channel. Cancel it and start a new one?",
                 view=ConflictView(bot, pending, active.id),
-                ephemeral=True,
             )
             return
         await interaction.response.defer()

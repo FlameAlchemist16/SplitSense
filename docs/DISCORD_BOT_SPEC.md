@@ -105,7 +105,7 @@ No automatic start after **No** — user must invoke `/split start` again when r
 Stages align with CLI `agent.workflow_state.Stage`:
 
 ```
-intake → parse → split → debt → commit → done
+bill + payer → roster select → roster confirm (table) → parse → split → debt → commit → done
                 ↑ user approval gates: parse, split, debt
 ```
 

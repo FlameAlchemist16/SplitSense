@@ -116,7 +116,15 @@ python -m agent.core --bill bill.jpg --people "Raj, Rahul"
 python -m pytest
 ```
 
-Automated tests cover the split engine, debt simplifier, CRUD flows, and workflow state. Scripts under `tests/manual_*.py` require a local bill image and API credentials for end-to-end OCR and LLM checks.
+Automated tests cover the split engine, debt simplifier, CRUD flows, workflow state, and bill sessions. Scripts under `tests/manual_*.py` require a local bill image and API credentials for end-to-end OCR and LLM checks.
+
+### Discord bot
+
+```bash
+python -m discord_bot.bot
+```
+
+Requires `DISCORD_TOKEN` in `.env` and **Message Content Intent** enabled in the Discord Developer Portal. `/split start`: upload bill + payer, then **@mention** participants in-channel (5 min to mention, verify roster, and confirm). Commands: `/link`, `/group *`, `/split cancel`, `/balances`, `/debts`, `/settle`.
 
 ---
 
@@ -141,6 +149,8 @@ splitsense/
 ├── db/
 │   ├── models.py
 │   └── crud.py
+├── discord_bot/           # Phase 2 Discord client
+├── docs/
 ├── tests/
 ├── requirements.txt
 ├── .env.example
@@ -154,7 +164,7 @@ splitsense/
 | Phase | Scope | Status |
 |-------|--------|--------|
 | 1 | CLI agent, SQLite, staged verification | Complete |
-| 2 | Discord bot | Planned — see [docs/DISCORD_BOT_SPEC.md](docs/DISCORD_BOT_SPEC.md) |
+| 2 | Discord bot | In progress — [spec](docs/DISCORD_BOT_SPEC.md) |
 
 ---
 

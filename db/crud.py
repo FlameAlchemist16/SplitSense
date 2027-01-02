@@ -2,7 +2,7 @@ import os
 from datetime import datetime, timedelta, timezone
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from db.models import (
@@ -212,6 +212,46 @@ def get_group_member_ids(
     return [row[0] for row in rows]
 
 
+def _get_group_by_name(session: Session, name: str, guild_id: str | None) -> Groups | None:
+    query = session.query(Groups).filter(Groups.name == name.strip())
+    if guild_id is not None:
+        query = query.filter(Groups.guild_id == str(guild_id))
+    else:
+        query = query.filter(Groups.guild_id.is_(None))
+    return query.first()
+
+
+def remove_group_member(
+    session: Session, group_name: str, person_id: int, *, guild_id: str | None = None
+) -> Groups:
+    group = _get_group_by_name(session, group_name, guild_id)
+    if not group:
+        raise ValueError(f"Group not found: {group_name}")
+    deleted = (
+        session.query(GroupMembers)
+        .filter(GroupMembers.group_id == group.id, GroupMembers.person_id == person_id)
+        .delete()
+    )
+    if not deleted:
+        raise ValueError("That person is not in this group.")
+    session.commit()
+    session.refresh(group)
+    return group
+
+
+def delete_group(session: Session, group_name: str, *, guild_id: str | None = None) -> None:
+    group = _get_group_by_name(session, group_name, guild_id)
+    if not group:
+        raise ValueError(f"Group not found: {group_name}")
+    session.query(GroupMembers).filter(GroupMembers.group_id == group.id).delete()
+    session.execute(
+        text("UPDATE bills SET group_id = NULL WHERE group_id = :gid"),
+        {"gid": group.id},
+    )
+    session.delete(group)
+    session.commit()
+
+
 def get_or_create_group(
     session: Session, name: str, member_ids: list[int], guild_id: str | None = None
 ) -> Groups:
@@ -299,6 +339,9 @@ def insert_settlement(
     to_person_id: int,
     amount: float,
     note: str | None = None,
+    *,
+    guild_id: str | None = None,
+    channel_id: str | None = None,
 ) -> Settlements:
     if amount <= 0:
         raise ValueError("Settlement amount must be greater than 0")
@@ -310,6 +353,8 @@ def insert_settlement(
         amount=amount,
         created_at=datetime.now(timezone.utc),
         note=note,
+        guild_id=str(guild_id) if guild_id is not None else None,
+        channel_id=str(channel_id) if channel_id is not None else None,
     )
     session.add(row)
     session.commit()
@@ -317,24 +362,79 @@ def insert_settlement(
     return row
 
 
-def compute_nets(session: Session) -> list[dict]:
-    people = list_people(session)
-    nets = {person.id: 0.0 for person in people}
-    names = {person.id: person.name for person in people}
+def _scope_bills_query(session: Session, *, guild_id: str | None, channel_id: str | None):
+    query = session.query(Bills)
+    if guild_id is not None:
+        query = query.filter(Bills.guild_id == str(guild_id))
+    if channel_id is not None:
+        query = query.filter(Bills.channel_id == str(channel_id))
+    return query
 
-    for bill in session.query(Bills).all():
-        nets[bill.paid_by_id] = nets.get(bill.paid_by_id, 0.0) + (bill.total or 0)
+
+def _scope_settlements_query(session: Session, *, guild_id: str | None, channel_id: str | None):
+    query = session.query(Settlements)
+    if guild_id is not None:
+        query = query.filter(Settlements.guild_id == str(guild_id))
+    if channel_id is not None:
+        query = query.filter(Settlements.channel_id == str(channel_id))
+    return query
+
+
+def _load_people_names(session: Session, person_ids: set[int]) -> dict[int, str]:
+    if not person_ids:
+        return {}
+    rows = session.query(People).filter(People.id.in_(person_ids)).all()
+    return {p.id: p.name for p in rows}
+
+
+def compute_nets(
+    session: Session,
+    *,
+    guild_id: str | None = None,
+    channel_id: str | None = None,
+) -> list[dict]:
+    """Net balances. Omit guild_id/channel_id for global ledger (CLI). Discord uses both."""
+    scoped = guild_id is not None or channel_id is not None
+    bills = _scope_bills_query(session, guild_id=guild_id, channel_id=channel_id).all()
+
+    nets: dict[int, float] = {}
+    person_ids: set[int] = set()
+
+    for bill in bills:
+        person_ids.add(bill.paid_by_id)
+        nets.setdefault(bill.paid_by_id, 0.0)
+        nets[bill.paid_by_id] += bill.total or 0
         for split in session.query(Splits).filter(Splits.bill_id == bill.id):
-            nets[split.person_id] = nets.get(split.person_id, 0.0) - (split.amount_owed or 0)
+            person_ids.add(split.person_id)
+            nets.setdefault(split.person_id, 0.0)
+            nets[split.person_id] -= split.amount_owed or 0
 
-    for settlement in session.query(Settlements).all():
-        nets[settlement.from_person_id] = nets.get(settlement.from_person_id, 0.0) + (
-            settlement.amount or 0
-        )
-        nets[settlement.to_person_id] = nets.get(settlement.to_person_id, 0.0) - (
-            settlement.amount or 0
-        )
+    if scoped:
+        settlements = _scope_settlements_query(
+            session, guild_id=guild_id, channel_id=channel_id
+        ).all()
+    else:
+        settlements = session.query(Settlements).all()
 
+    for settlement in settlements:
+        person_ids.add(settlement.from_person_id)
+        person_ids.add(settlement.to_person_id)
+        nets.setdefault(settlement.from_person_id, 0.0)
+        nets.setdefault(settlement.to_person_id, 0.0)
+        nets[settlement.from_person_id] += settlement.amount or 0
+        nets[settlement.to_person_id] -= settlement.amount or 0
+
+    if scoped:
+        names = _load_people_names(session, person_ids)
+        return [
+            {"id": pid, "name": names.get(pid, str(pid)), "net": round(nets[pid], 2)}
+            for pid in sorted(person_ids)
+        ]
+
+    people = list_people(session)
+    names = {person.id: person.name for person in people}
+    for person in people:
+        nets.setdefault(person.id, 0.0)
     return [
         {"id": person_id, "name": names.get(person_id, str(person_id)), "net": round(net, 2)}
         for person_id, net in nets.items()
@@ -347,20 +447,13 @@ def compute_nets_with_pending_bill(
     paid_by_id: int,
     total: float,
     splits: list[dict],
+    guild_id: str | None = None,
+    channel_id: str | None = None,
 ) -> list[dict]:
     """Preview group nets if this bill were committed (does not write to DB)."""
-    nets = {row["id"]: dict(row) for row in compute_nets(session)}
-    for person in list_people(session):
-        if person.id not in nets:
-            nets[person.id] = {
-                "id": person.id,
-                "name": person.name,
-                "net": 0.0,
-            }
+    nets = {row["id"]: dict(row) for row in compute_nets(session, guild_id=guild_id, channel_id=channel_id)}
 
-    nets[paid_by_id]["net"] = round(nets[paid_by_id]["net"] + float(total), 2)
-    for split in splits:
-        person_id = split["id"]
+    def _ensure(person_id: int):
         if person_id not in nets:
             person = session.query(People).filter(People.id == person_id).first()
             nets[person_id] = {
@@ -368,6 +461,12 @@ def compute_nets_with_pending_bill(
                 "name": person.name if person else str(person_id),
                 "net": 0.0,
             }
+
+    _ensure(paid_by_id)
+    nets[paid_by_id]["net"] = round(nets[paid_by_id]["net"] + float(total), 2)
+    for split in splits:
+        person_id = split["id"]
+        _ensure(person_id)
         nets[person_id]["net"] = round(
             nets[person_id]["net"] - float(split.get("amount_owed") or 0),
             2,

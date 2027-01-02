@@ -145,6 +145,8 @@ class Settlements(Base):
     amount = Column(Float, nullable=False)
     created_at = Column(DateTime, nullable=False, default=utc_now)
     note = Column(String, nullable=True)
+    guild_id = Column(String, nullable=True)
+    channel_id = Column(String, nullable=True)
 
     from_person = relationship("People", foreign_keys=[from_person_id])
     to_person = relationship("People", foreign_keys=[to_person_id])

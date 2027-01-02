@@ -105,7 +105,13 @@ class StageApprovalView(discord.ui.View):
                 state = await asyncio.to_thread(run_split, db, state)
                 store.save_state(db, row, state, stage="split")
             elif self.stage == "split":
-                state = await asyncio.to_thread(run_debt_preview, db, state)
+                state = await asyncio.to_thread(
+                    run_debt_preview,
+                    db,
+                    state,
+                    guild_id=row.guild_id,
+                    channel_id=row.channel_id,
+                )
                 store.save_state(db, row, state, stage="debt")
             elif self.stage == "debt":
                 state = commit_bill(
@@ -116,7 +122,7 @@ class StageApprovalView(discord.ui.View):
                     discord_message_id=None,
                 )
                 store.finish(db, row, state)
-                payments = final_debts(db)
+                payments = final_debts(db, guild_id=row.guild_id, channel_id=row.channel_id)
                 embed = discord.Embed(
                     title="Saved",
                     description=f"Bill #{state.committed_bill_id}",

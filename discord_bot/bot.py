@@ -21,6 +21,7 @@ class SplitSenseBot(commands.Bot):
 
     async def setup_hook(self):
         for ext in (
+            "discord_bot.cogs.help",
             "discord_bot.cogs.profile",
             "discord_bot.cogs.group",
             "discord_bot.cogs.split",

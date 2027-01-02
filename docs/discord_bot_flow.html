@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SplitSense Discord Bot — Flow &amp; Scope</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #181b24;
+      --border: #2a3142;
+      --text: #e8ecf4;
+      --muted: #9aa4b8;
+      --accent: #6b9fff;
+      --ok: #3dd68c;
+      --warn: #f0b429;
+      --err: #f07178;
+      --user: #a8c7fa;
+      --bot: #b8e0d2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      margin: 0;
+      padding: 2rem 1.25rem 4rem;
+      max-width: 1100px;
+      margin-inline: auto;
+    }
+    h1 { font-size: 1.65rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .subtitle { color: var(--muted); margin-bottom: 2rem; }
+    h2 {
+      font-size: 1.15rem;
+      margin-top: 2.5rem;
+      margin-bottom: 0.75rem;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.35rem;
+    }
+    h3 { font-size: 1rem; margin: 1.25rem 0 0.5rem; color: var(--muted); font-weight: 600; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.5rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 1rem 1.25rem;
+      border-radius: 8px;
+      margin-bottom: 2rem;
+      font-size: 0.9rem;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot-guild { background: var(--accent); }
+    .dot-channel { background: var(--ok); }
+    .dot-global { background: var(--warn); }
+    .dot-session { background: #c792ea; }
+    .flow {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      border-left: 2px solid var(--border);
+      margin-left: 0.5rem;
+      padding-left: 1.25rem;
+    }
+    .step {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.15rem;
+      margin-bottom: 1rem;
+    }
+    .step::before {
+      content: "";
+      position: absolute;
+      left: -1.65rem;
+      top: 1.1rem;
+      width: 10px;
+      height: 10px;
+      background: var(--accent);
+      border-radius: 50%;
+      border: 2px solid var(--bg);
+    }
+    .step-title { font-weight: 600; margin-bottom: 0.35rem; }
+    .tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
+    .tag {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+      background: #252a36;
+      color: var(--muted);
+    }
+    .tag.guild { color: var(--accent); }
+    .tag.channel { color: var(--ok); }
+    .tag.global { color: var(--warn); }
+    .react {
+      font-size: 0.88rem;
+      margin-top: 0.5rem;
+      padding-left: 0.75rem;
+      border-left: 3px solid var(--border);
+    }
+    .react strong { color: var(--user); }
+    .react.bot strong { color: var(--bot); }
+    .react.err { border-left-color: var(--err); }
+    .grid2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+    }
+ code { font-size: 0.85em; background: #252a36; padding: 0.1em 0.35em; border-radius: 3px; }
+  table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      margin-top: 0.5rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.65rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #1e2430; color: var(--muted); font-weight: 600; }
+    .note {
+      background: #1a2332;
+      border: 1px solid #3a5070;
+      border-radius: 8px;
+      padding: 1rem 1.15rem;
+      margin-top: 1.5rem;
+      font-size: 0.9rem;
+    }
+    .note h3 { margin-top: 0; color: var(--warn); }
+    ul { margin: 0.35rem 0 0 1.1rem; padding: 0; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+  <h1>SplitSense Discord bot</h1>
+  <p class="subtitle">End-to-end flow, bot reactions, and data scope (guild / channel / global). Open this file in a browser.</p>
+
+  <div class="legend">
+    <span><span class="dot dot-guild"></span> <strong>Guild</strong> — this Discord server (<code>guild_id</code>)</span>
+    <span><span class="dot dot-channel"></span> <strong>Channel</strong> — one text channel (<code>channel_id</code>)</span>
+    <span><span class="dot dot-session"></span> <strong>Session</strong> — active split in that channel</span>
+    <span><span class="dot dot-global"></span> <strong>Global</strong> — whole SQLite DB (CLI / legacy)</span>
+  </div>
+
+  <h2>Scope rules (intended design)</h2>
+  <table>
+    <thead>
+      <tr><th>Feature</th><th>Scope</th><th>Why</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>/link</code>, <code>People</code></td>
+        <td><span class="tag global">Global profile</span></td>
+        <td>One Discord account → one diet/alcohol profile; reused in every server.</td>
+      </tr>
+      <tr>
+        <td><code>/group *</code></td>
+        <td><span class="tag guild">Guild</span></td>
+        <td>Group names are unique per server.</td>
+      </tr>
+      <tr>
+        <td><code>/split *</code>, roster @mentions</td>
+        <td><span class="tag guild">Guild</span> + <span class="tag channel">Channel</span></td>
+        <td>At most one active session per channel; mentions must be in the same channel.</td>
+      </tr>
+      <tr>
+        <td><code>/balances</code>, <code>/debts</code>, <code>/settle</code></td>
+        <td><span class="tag guild">Guild</span> + <span class="tag channel">Channel</span></td>
+        <td>Ledger = bills committed here + settlements recorded in this channel (not CLI dummy users).</td>
+      </tr>
+      <tr>
+        <td>CLI <code>balances</code></td>
+        <td><span class="tag global">Global</span></td>
+        <td>Phase 1 tool; all people and bills without Discord IDs.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Main path: bill split (happy path)</h2>
+  <div class="flow">
+    <div class="step">
+      <div class="tags"><span class="tag guild">guild</span><span class="tag channel">channel</span></div>
+      <div class="step-title">1 — Profiles: <code>/link</code></div>
+      <div class="react"><strong>User:</strong> Runs <code>/link</code> → modal (name, veg/non_veg, drinks).</div>
+      <div class="react bot"><strong>Bot:</strong> Upserts <code>people</code> + <code>discord_links</code>. Public confirmation message.</div>
+    </div>
+    <div class="step">
+      <div class="step-title">2 — Start: <code>/split start</code></div>
+      <div class="react"><strong>User:</strong> Uploads bill image, picks <code>paid_by</code>, optional <code>notes</code>.</div>
+      <div class="react bot"><strong>Bot:</strong> Checks caller + payer linked. If another session is active in this channel → Yes/No to cancel. Else saves image, creates <code>bill_sessions</code> (stage <code>roster</code>), prompts @mentions.</div>
+    </div>
+    <div class="step">
+      <div class="step-title">3 — Roster: @mention message</div>
+      <div class="react"><strong>User (initiator only):</strong> Reply with <code>@member</code> for everyone on the bill (within timeout).</div>
+      <div class="react bot"><strong>Bot:</strong> Validates links; if any unlinked → red embed + pause. Else roster table embed + buttons (Confirm, Update prefs, Refresh, Re-mention, Cancel).</div>
+      <div class="react err"><strong>Edge:</strong> Wrong author, no mentions, timeout → session cancelled or ignored.</div>
+    </div>
+    <div class="step">
+      <div class="step-title">4 — Confirm → Parse → Split → Debt</div>
+      <div class="react bot"><strong>Bot:</strong> OCR + LLM parse embed → Approve / Revise / Cancel. Then split embed → same. Then debt preview (nets include <em>this channel’s</em> history + pending bill).</div>
+      <div class="react"><strong>Participants:</strong> Any linked person on the session may approve (not only initiator).</div>
+    </div>
+    <div class="step">
+      <div class="step-title">5 — Commit</div>
+      <div class="react bot"><strong>Bot:</strong> <code>insert_bill</code> with <code>guild_id</code> + <code>channel_id</code>, <code>insert_splits</code>, session <code>done</code>. Posts simplified debts for <strong>this channel</strong>.</div>
+    </div>
+  </div>
+
+  <h2>Commands outside the split session</h2>
+  <div class="grid2">
+    <div class="step">
+      <div class="step-title"><code>/balances</code></div>
+      <div class="react"><strong>User:</strong> Runs in #general (example).</div>
+      <div class="react bot"><strong>Bot (fixed):</strong> Only people who appear on bills or settlements tagged to <strong>this guild + channel</strong>. Empty → “No ledger for this channel yet.”</div>
+      <div class="react err"><strong>Old bug:</strong> Listed every row in <code>people</code> (e.g. user1, user2, Mridul all 0.00) — CLI test data mixed into Discord.</div>
+    </div>
+    <div class="step">
+      <div class="step-title"><code>/debts</code> · <code>/settle</code></div>
+      <div class="react bot"><strong>Bot:</strong> Same channel ledger as balances. <code>/settle</code> stores <code>guild_id</code> + <code>channel_id</code> on the settlement row.</div>
+    </div>
+    <div class="step">
+      <div class="step-title"><code>/group create|add|remove|list</code></div>
+      <div class="react bot"><strong>Bot:</strong> Guild-scoped named lists (optional; split flow does not require groups).</div>
+    </div>
+    <div class="step">
+      <div class="step-title"><code>/help</code></div>
+      <div class="react bot"><strong>Bot:</strong> Embed with parameters and mention step.</div>
+    </div>
+  </div>
+
+  <h2>Session state machine</h2>
+  <pre style="background:var(--panel);border:1px solid var(--border);padding:1rem;border-radius:8px;overflow:auto;font-size:0.82rem;">
+roster ──(confirm)──► parse ──(approve)──► split ──(approve)──► debt ──(approve)──► commit/done
+  │                    │                   │                  │
+  └─ cancel/expire     └─ revise/cancel     └─ revise/cancel    └─ cancel
+  </pre>
+  <p class="subtitle" style="margin-top:0.5rem;">Key: <code>bill_sessions</code> keyed by (<code>guild_id</code>, <code>channel_id</code>), status <code>active</code> until done/cancelled/expired.</p>
+
+  <h2>Known gaps &amp; edge cases (checklist)</h2>
+  <div class="note">
+    <h3>Product / data</h3>
+    <ul>
+      <li><strong>Channel vs guild totals</strong> — Two channels in one server have separate ledgers; no <code>/balances guild-wide</code> yet.</li>
+      <li><strong>Legacy bills</strong> — Bills without <code>guild_id</code>/<code>channel_id</code> (CLI) never appear in Discord channel ledgers.</li>
+      <li><strong>Legacy settlements</strong> — Old rows without channel tags are excluded from scoped <code>/debts</code>.</li>
+      <li><strong>Global <code>People</code></strong> — Dummy CLI users remain in DB but should not show in Discord if they never touched this channel.</li>
+    </ul>
+    <h3>Permissions &amp; UX</h3>
+    <ul>
+      <li>DM slash commands — balance/split/group require a server channel (no guild context).</li>
+      <li>Roster timeout — configurable via <code>BILL_ROSTER_TIMEOUT_SECONDS</code>.</li>
+      <li>Concurrent <code>/split start</code> — conflict prompt; only initiator/participants cancel old session.</li>
+    </ul>
+  </div>
+
+  <p class="subtitle" style="margin-top:2rem;">Generated for SplitSense Phase 2 · align with <code>docs/DISCORD_BOT_SPEC.md</code></p>
+</body>
+</html>

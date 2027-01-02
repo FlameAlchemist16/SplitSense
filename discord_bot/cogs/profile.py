@@ -10,7 +10,10 @@ class ProfileCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @app_commands.command(name="link", description="Link Discord user to a SplitSense profile")
+    @app_commands.command(
+        name="link",
+        description="Create or update your SplitSense profile (opens a short form)",
+    )
     async def link(self, interaction: discord.Interaction):
         async def on_submit(inter: discord.Interaction, name: str, diet: str, drinks: str):
             diet = diet.strip().lower()

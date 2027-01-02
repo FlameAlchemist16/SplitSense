@@ -47,11 +47,22 @@ def run_split(db: Session, state: WorkflowState) -> WorkflowState:
     return state
 
 
-def run_debt_preview(db: Session, state: WorkflowState) -> WorkflowState:
+def run_debt_preview(
+    db: Session,
+    state: WorkflowState,
+    *,
+    guild_id: str | None = None,
+    channel_id: str | None = None,
+) -> WorkflowState:
     splits = state.split_result.get("splits") or []
     total = bill_total(state.parsed_bill, splits)
     state.nets_preview = compute_nets_with_pending_bill(
-        db, paid_by_id=state.paid_by_id, total=total, splits=splits
+        db,
+        paid_by_id=state.paid_by_id,
+        total=total,
+        splits=splits,
+        guild_id=guild_id,
+        channel_id=channel_id,
     )
     state.debt_preview = simplify_debts(state.nets_preview)
     state.stage = Stage.DEBT
@@ -91,5 +102,5 @@ def commit_bill(
     return state
 
 
-def final_debts(db: Session):
-    return simplify_debts(compute_nets(db))
+def final_debts(db: Session, *, guild_id: str | None = None, channel_id: str | None = None):
+    return simplify_debts(compute_nets(db, guild_id=guild_id, channel_id=channel_id))

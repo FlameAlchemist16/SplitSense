@@ -32,3 +32,18 @@ def upgrade_schema(engine: Engine) -> None:
         _add_column_if_missing(engine, "bills", "channel_id", "channel_id VARCHAR")
         _add_column_if_missing(engine, "bills", "discord_message_id", "discord_message_id VARCHAR")
         _add_column_if_missing(engine, "bills", "notes", "notes TEXT")
+        _add_column_if_missing(engine, "bills", "paid_by_id", "paid_by_id INTEGER")
+        cols = _sqlite_columns(engine, "bills")
+        if "paid_by_id" in cols and "people" in tables:
+            with engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "UPDATE bills SET paid_by_id = (SELECT MIN(id) FROM people) "
+                        "WHERE paid_by_id IS NULL "
+                        "AND EXISTS (SELECT 1 FROM people)"
+                    )
+                )
+
+    if "settlements" in tables:
+        _add_column_if_missing(engine, "settlements", "guild_id", "guild_id VARCHAR")
+        _add_column_if_missing(engine, "settlements", "channel_id", "channel_id VARCHAR")

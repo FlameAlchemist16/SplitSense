@@ -12,3 +12,4 @@ tests/sample_bills/
 *.db
 .pytest_cache/
 pytest-cache-files-*/
+db_check.py
